@@ -1,0 +1,63 @@
+// Copyright 2026 Microsoft Corporation
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Failure classifications of CI tests, one row each time a producer's analysis
+// of a failed test reaches a terminal status. A test can be re-analyzed and an
+// export can be retried, so readers keep the latest row per buildId and testId:
+//
+//     ciTestClassifications
+//     | summarize arg_max(analyzedAt, *) by buildId, testId
+//     | join kind=inner (ciJobOutcomes | distinct buildId, family, sippyRelease) on buildId
+//
+// testId is the lowercase hex SHA-256 of the test name, the same key as
+// ciTestNames and ciTestResults. status is "complete", "failed" or "skipped";
+// only complete rows carry a classification. l1Category and l2Subcategory hold
+// the taxonomy values from hcpctl's agent schema and are empty when absent.
+// confidence is null when no score was reported, which is not a score of 0.
+// producer names the writer, e.g. "release-dashboard".
+// Retention inherits the ServiceLogs database policy (90 days).
+.create-merge table ciTestClassifications (
+    buildId: string,
+    jobName: string,
+    testId: string,
+    testName: string,
+    producer: string,
+    status: string,
+    statusReason: string,
+    l1Category: string,
+    l2Subcategory: string,
+    confidence: real,
+    analyzedAt: datetime
+)
+with (
+    docstring = "Taxonomy classification and confidence of failed CI tests, keyed by buildId and testId like ciTestResults",
+    folder = "CI"
+)
+
+.create-or-alter table ciTestClassifications ingestion json mapping "ciTestClassificationsMapping"
+```
+[
+  {"column":"buildId","path":"$['buildId']","datatype":"string"},
+  {"column":"jobName","path":"$['jobName']","datatype":"string"},
+  {"column":"testId","path":"$['testId']","datatype":"string"},
+  {"column":"testName","path":"$['testName']","datatype":"string"},
+  {"column":"producer","path":"$['producer']","datatype":"string"},
+  {"column":"status","path":"$['status']","datatype":"string"},
+  {"column":"statusReason","path":"$['statusReason']","datatype":"string"},
+  {"column":"l1Category","path":"$['l1Category']","datatype":"string"},
+  {"column":"l2Subcategory","path":"$['l2Subcategory']","datatype":"string"},
+  {"column":"confidence","path":"$['confidence']","datatype":"real"},
+  {"column":"analyzedAt","path":"$['analyzedAt']","datatype":"datetime"}
+]
+```
